@@ -9,7 +9,9 @@ produces, for every brain region and every taste:
   * a check of which LFP channels are usable,
   * artifact-free copies of the LFP trials,
   * spectrograms and power spectra for each session,
-  * grand averages across sessions.
+  * grand averages across sessions,
+  * phase coherence between regions (e.g. GC-PC), per session and across
+    sessions, following Mahmood et al. (2023).
 
 All times are aligned to stimulus (taste) delivery, which is 0 ms on every
 plot. Any number of tastes and regions is supported
@@ -99,7 +101,7 @@ STEP 2  remove_lfp_artifacts.py   (after Step 1)
   What it does: for each taste, drops trials that look like artifacts (using
   only the approved channels) and saves the cleaned trials to
     <session>/cleaned_LFP_artifacts/
-  Steps 3 and 4 need this folder, and stop with a message if it is missing.
+  Steps 3, 4 and 5 need this folder, and stop with a message if it is missing.
   Optional: --mad-threshold 3   (default 3; lower removes more trials)
 
   EXCLUDING A TASTE from the plots (by taste name):
@@ -144,6 +146,70 @@ STEP 4  grand_average_LFP.py   (after Step 2; needs 2 or more sessions to be
   sampling rate cannot be averaged and are skipped with a message.
   Step 3 is not required for Step 4; they are independent.
 
+STEP 5  phase_coherence_LFP.py   (after Step 2)
+    python phase_coherence_LFP.py --dataset /path/to/session
+    python phase_coherence_LFP.py --data-list /path/to/my_list.txt
+  What it does: measures how consistently two regions' LFPs keep the same
+  phase relationship from trial to trial, following the phase-coherence
+  analysis of Mahmood et al. (2023, J. Neurosci. 43:386; code at
+  github.com/abuzarmahmood/Mahmood_2023_BLA_GC, lfp_phase_coherence/updated).
+  The cleaned trials of all tastes are pooled. For each region it uses ONE
+  approved channel: the one whose phase is closest to the region's average.
+  Coherence = | mean over trials of exp(i * (phase_A - phase_B)) |, from 0
+  (random phase relationship) to 1 (identical on every trial), at every
+  frequency (0-100 Hz) and every millisecond. 500 bootstrap resamples of
+  trials give its spread, and two controls are computed the same way:
+    shuffle       trials of one region paired with random trials of the
+                  other (what coherence looks like with no trial-by-trial
+                  coupling),
+    intra-region  two random approved channels of the same region (needs 2+
+                  approved channels in that region).
+  Saves into <session>/LFP_analyses/phase_coherence/ :
+    <session>_<A-B>_coherence_spectrogram.png/.svg
+         coherence by frequency and time: A-B, shuffle, within each region
+    <session>_<A-B>_band_coherence.png/.svg
+         one panel per band (theta 3-8, alpha 8-13, beta 13-30, low gamma
+         30-70, high gamma 70-100 Hz): coherence and shuffle (+/- 3 SD), the
+         baseline range (red lines, -750 to -250 ms) and lasting (>= 100 ms)
+         changes from baseline (yellow)
+    <session>_<A-B>_phase_difference.png/.svg
+         distribution of the phase difference A minus B over time, and
+         during 0-2 s (polar plot). A peak away from 0 means one region
+         consistently leads.
+    <session>_phase_coherence.npz        the numbers Step 6 uses
+    <session>_phase_coherence_summary.json  channels used, trial counts,
+                                         settings
+  Needs approved channels in at least 2 regions. Takes ~3 minutes and up to
+  ~10 GB of memory per session. Options: --n-bootstrap (default 500),
+  --seed (default 0; results are reproducible), --step-ms (default 1; e.g.
+  5 is faster and uses less memory), --n-jobs (threads, default up to 8).
+
+STEP 6  grand_average_phase_coherence.py   (after Step 5)
+    python grand_average_phase_coherence.py --data-list /path/to/my_list.txt \
+        --output-dir /path/for/results
+  What it does: combines the Step 5 results (nothing is recomputed; each
+  session counts once) and saves, in --output-dir/phase_coherence/, for each
+  region pair:
+    <A-B>_grand_average_coherence_spectrogram   mean over sessions: A-B,
+                                                shuffle, and A-B minus shuffle
+    <A-B>_evoked_coherence_comparison  mean coherence 0-2 s per band:
+                                       inter-region vs intra-region vs
+                                       shuffle, one point per session
+    <A-B>_fraction_above_shuffle       fraction of sessions with coherence
+                                       above shuffle mean + 3 SD, over time
+    <A-B>_change_from_baseline         each session's lasting increases /
+                                       decreases from its own baseline, and
+                                       the fraction of sessions changed
+    <A-B>_intra_region_coherence       within-region coherence over time
+    <A-B>_epoch_coherence              coherence in the pre-stimulus
+                                       (-500-0 ms), stimulus (0-300),
+                                       identity (300-850) and palatability
+                                       (850-1300 ms) epochs
+    <A-B>_phase_coherence_summary.csv  the values behind these plots, one row
+                                       per session/band/measure/time window
+    phase_coherence_sessions.json      sessions included, skipped or failed
+  Regions are matched across sessions ignoring capital letters (gc = GC).
+
 
 Quick example (two sessions, one taste excluded in one of them)
 ---------------------------------------------------------------
@@ -163,14 +229,22 @@ Quick example (two sessions, one taste excluded in one of them)
         --dataset /data/ratA_day1_240101_120000 \
         --dataset /data/ratB_day1_240102_130000 \
         --output-dir /data/lfp_results
+    python phase_coherence_LFP.py \
+        --dataset /data/ratA_day1_240101_120000 \
+        --dataset /data/ratB_day1_240102_130000
+    python grand_average_phase_coherence.py \
+        --dataset /data/ratA_day1_240101_120000 \
+        --dataset /data/ratB_day1_240102_130000 \
+        --output-dir /data/lfp_results
 
 
 Re-running
 ----------
-  * New or changed data in a session: re-run Steps 1-4 for it.
-  * Changed only which tastes are excluded: re-run Step 2, then 3 and 4.
+  * New or changed data in a session: re-run Steps 1-6 for it.
+  * Changed only which tastes are excluded: re-run Step 2, then 3-6.
   * Only want to remake plots: re-run Step 3 and/or 4 (Step 2 must have been
-    run on that session before).
+    run on that session before). Step 6 only re-reads Step 5's results, so
+    it is quick to re-run; Step 5 is the slow one.
   * Outputs are overwritten. Nothing in the original recording is touched.
   * If one session in a list fails, the others still run; the failed ones are
     listed at the end of the run and the script exits with an error.
@@ -196,6 +270,20 @@ Things worth knowing
     is 0 to 1.75 s after (constants in lfp_common.py). The 0.25 s gap exists
     because the 500 ms analysis window would otherwise smear the response
     into the baseline.
+  * Phase coherence (Steps 5-6) settings - frequency bands, baseline and
+    evoked windows, epochs, bootstrap count - are constants at the top of
+    lfp_phase_coherence.py, with where each comes from. They match the
+    original code: the STFT covers the first 5 s of each trial (-2 to +3 s
+    when delivery is 2 s in), the representative channel is chosen with
+    ordinary (not circular) averages of the phase angles, and "lasting
+    change" runs are found as in the original - an increase directly
+    followed by a decrease counts as one run, and a run reaching the end of
+    the time window is always kept. The differences from the original are:
+    only approved channels and cleaned trials are used, random choices are
+    seeded, results are saved next to the session instead of inside the
+    HDF5, and the epoch plot adds inter-region coherence. Line noise (60 Hz) is shared by all
+    channels and shows up as high coherence at 58-62 Hz, inside the low
+    gamma band; check the coherence spectrograms for it.
   * Every script prints --help:   python validate_LFP_data.py --help
 
 
@@ -205,10 +293,16 @@ What each file is
   remove_lfp_artifacts.py   Step 2  artifact-free trials, taste exclusion
   plot_LFP_spectrogram.py   Step 3  per-session spectrograms and spectra
   grand_average_LFP.py      Step 4  averages across sessions
+  phase_coherence_LFP.py    Step 5  per-session phase coherence
+  grand_average_phase_coherence.py
+                            Step 6  phase coherence across sessions
   lfp_common.py             not run directly; code and settings shared by the
-                            four scripts (timing, taste names, STFT settings,
+                            scripts (timing, taste names, STFT settings,
                             baseline normalisation, default paths)
-  tests/test_lfp_common.py, tests/test_remove_lfp_artifacts.py
+  lfp_phase_coherence.py    not run directly; phase-coherence method and
+                            settings shared by Steps 5 and 6
+  tests/test_lfp_common.py, tests/test_remove_lfp_artifacts.py,
+  tests/test_lfp_phase_coherence.py
                             automated tests (run with pytest)
   LFP_validation_pipeline_flowchart.jpg/.svg
                             one-page picture of the same pipeline
@@ -230,3 +324,10 @@ Troubleshooting
   A session is missing from the grand average
       -> read the run log: it was either skipped (different epoch/sampling
          rate, all tastes excluded) or listed as failed at the end.
+  "needs approved channels in at least 2 regions" (Step 5)
+      -> Step 1 approved channels in fewer than two regions; check that
+         session's LFP_channel_validation.txt.
+  "Missing ..._phase_coherence.npz. Run phase_coherence_LFP.py first"
+      -> do Step 5 for that session before Step 6.
+  No intra-region plot or values for a region
+      -> that region has only 1 approved channel in those sessions.

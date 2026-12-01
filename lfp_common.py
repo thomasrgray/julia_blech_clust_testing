@@ -6,8 +6,11 @@ The pipeline is run in this order from the blech_clust directory:
   2. remove_lfp_artifacts.py  - save artifact-free copies of the LFP trials
   3. plot_LFP_spectrogram.py  - per-session spectrograms and power spectra
   4. grand_average_LFP.py     - averages across sessions
+  5. phase_coherence_LFP.py   - per-session inter-region phase coherence
+  6. grand_average_phase_coherence.py - phase coherence across sessions
+     (Steps 5-6 share their own settings in lfp_phase_coherence.py)
 
-All four scripts need the same answers to a few questions, and answering them
+All of these scripts need the same answers to a few questions, and answering them
 differently in different scripts would silently misalign the data. They live
 here so there is exactly one implementation:
 
