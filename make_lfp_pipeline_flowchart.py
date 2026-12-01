@@ -15,6 +15,7 @@ COLORS = {
     "validate": ("#EAF0F8", "#3E6B9A"),
     "artifact": ("#FFF1E5", "#C56A2D"),
     "plot": ("#EEF4E8", "#668C3C"),
+    "coherence": ("#F3ECF7", "#7A4E9A"),
     "note": ("#FFF8DD", "#B38B18"),
 }
 
@@ -75,6 +76,10 @@ steps = [
      "STFT: Fs 1000 Hz, 500-sample Hann window, overlap 499, max frequency 40 Hz. Z-score power per trial/channel/frequency against baseline, then average. Plot -1000 to +1750 ms with turbo."),
     ("plot", "12. Save session/grand-average figures",
      "Save region/taste spectrograms and pre/post frequency plots. grand_average_LFP.py combines baseline-normalized session results without changing original recordings."),
+    ("coherence", "13. Per-session phase coherence",
+     "phase_coherence_LFP.py (Mahmood et al. 2023): pool cleaned trials of all tastes; pick each region's approved channel closest to the regional mean phase. STFT phase 0-100 Hz, 1 ms step. Coherence = |mean over trials of exp(i(phase A - phase B))|, 500 trial bootstraps, trial-shuffle and intra-region controls."),
+    ("coherence", "14. Phase coherence across sessions",
+     "grand_average_phase_coherence.py: per band, compare inter-region vs intra-region vs shuffle (0-2 s), fraction of sessions above shuffle mean + 3 SD, lasting (>= 100 ms) changes from each session's baseline range (-750 to -250 ms), and epoch means."),
 ]
 
 fig = plt.figure(figsize=(8.5, 11))
@@ -92,8 +97,8 @@ fig.text(0.5, 0.948,
          ha="center", va="top", fontsize=9.5, color="#4B5C68")
 
 columns = [
-    {"x": 0.35, "steps": steps[:6]},
-    {"x": 4.6, "steps": steps[6:]},
+    {"x": 0.35, "steps": steps[:7]},
+    {"x": 4.6, "steps": steps[7:]},
 ]
 box_width = 3.55
 gap = 0.05
@@ -105,6 +110,7 @@ legend_items = [
     ("validate", "Channel validation"),
     ("artifact", "Trial artifact removal"),
     ("plot", "Plotting"),
+    ("coherence", "Phase coherence"),
     ("note", "Review-only QC"),
 ]
 legend_font = FontProperties(family="DejaVu Sans", size=6.8)
@@ -140,8 +146,8 @@ for column_index, column in enumerate(columns):
         title_line_count = len(wrapped_title.splitlines())
         body_line_count = len(wrapped_body.splitlines())
         box_height = max(
-            1.2,
-            0.5 + title_line_count * 0.17 + body_line_count * 0.14)
+            0.85,
+            0.34 + title_line_count * 0.17 + body_line_count * 0.14)
         y = cursor - box_height
         face, edge = COLORS[stage]
         box = FancyBboxPatch(

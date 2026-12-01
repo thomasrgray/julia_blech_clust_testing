@@ -148,6 +148,25 @@ QDA (Jenn Li)
 See the [Tutorials](https://katzlabbrandeis.github.io/blech_clust/tutorials/) for detailed guides on using these features.
 See the [Workflow Diagram](https://katzlabbrandeis.github.io/blech_clust/workflow/) for a visual representation of the pipeline.
 
+### LFP Validation, Spectrogram and Phase-Coherence Pipeline
+
+Run in order on sessions that have been through blech_clust (full instructions in
+[README_LFP_pipeline.txt](README_LFP_pipeline.txt); one-page overview in
+[LFP_validation_pipeline_flowchart.jpg](LFP_validation_pipeline_flowchart.jpg)):
+
+1. `validate_LFP_data.py` - approve usable LFP channels per region
+2. `remove_lfp_artifacts.py` - save artifact-free copies of the trials
+3. `plot_LFP_spectrogram.py` - per-session spectrograms and power spectra
+4. `grand_average_LFP.py` - spectrograms and power averaged across sessions
+5. `phase_coherence_LFP.py` - per-session inter-region phase coherence with
+   bootstrap, trial-shuffle and intra-region controls
+6. `grand_average_phase_coherence.py` - phase coherence compared across sessions
+
+Each script takes `--dataset /path/to/session` (repeatable) or `--data-list list.txt`,
+or asks in a dialog. Steps 5-6 implement the LFP phase-coherence analysis of
+Mahmood et al. (2023), *J. Neurosci.* 43(3):386-404, following the scripts in
+[abuzarmahmood/Mahmood_2023_BLA_GC](https://github.com/abuzarmahmood/Mahmood_2023_BLA_GC/tree/9c54acb57e227dc9d13597750165b3ebc7be68e9/lfp_phase_coherence/updated).
+
 ## Test Dataset
 
 Test data available at: [Google Drive](https://drive.google.com/drive/folders/1ne5SNU3Vxf74tbbWvOYbYOE1mSBkJ3u3?usp=sharing)
