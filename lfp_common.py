@@ -58,6 +58,11 @@ except ModuleNotFoundError:
 # command line; if neither is given, a dialog asks you to pick a dataset
 # folder or a data-list file (see get_dataset_dirs).
 DEFAULT_DATA_LIST = None
+# Regions that are the same area under different names in different .info
+# files: {name in the .info file (any capitalisation): name to use}. Applied
+# when channels are assigned to regions (validate_LFP_data), so every later
+# step sees the merged name.
+REGION_ALIASES = {"rf1": "rf", "oc": "pc"}
 # Output folder of the grand-average scripts (override with --output-dir).
 # Relative to this repository, so it works on any machine.
 _REPO_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -480,3 +485,9 @@ def load_cleaned_lfps(dat, data_dir, taste_names):
     dat.lfp_array_list = cleaned_arrays
     dat.active_taste_indices = np.asarray(active_indices, dtype=int)
     dat.active_taste_names = active_names
+
+
+def merge_region_name(region):
+    """Return the name a region is analysed under (see REGION_ALIASES)."""
+    aliases = {name.casefold(): target for name, target in REGION_ALIASES.items()}
+    return aliases.get(str(region).casefold(), region)

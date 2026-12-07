@@ -51,30 +51,28 @@ from lfp_common import (
     get_lfp_epoch_timing,
     get_taste_names_in_lfp_order,
     load_cleaned_lfps,
+    merge_region_name,
     normalize_trial_power,
     summarize_normalized_power,
 )
 from validate_LFP_data import validate_dataset
 
-# Regions named differently in different sessions can be merged here:
-# {name found in the .info file (any capitalisation): name to use}. Leave it
-# empty if every session already uses the same region names.
-REGION_ALIASES = {"rf1": "rf"}
+# Region names are merged through lfp_common.REGION_ALIASES (e.g. oc -> pc).
 
 
 def get_approved_regions(data_dir):
     """Return {region: LFP positions approved by validation} for a dataset.
 
-    Region names are mapped through REGION_ALIASES, so positions of aliased
+    Region names are mapped through lfp_common.REGION_ALIASES, so positions of aliased
     regions are pooled under one name.
     """
     # Power QC (STFT) is skipped since only the region map is needed; the
     # STFT for the grand average is computed separately on cleaned trials.
     validation = validate_dataset(data_dir, include_power_qc=False)
     positions_by_region = {}
-    aliases = {name.casefold(): target for name, target in REGION_ALIASES.items()}
     for region, positions in validation["good_lfp_positions_by_region"].items():
-        merged_name = aliases.get(region.casefold(), region)
+        # Case-insensitive, like Step 5: "gc" and "GC" are the same region
+        merged_name = str(merge_region_name(region)).upper()
         positions_by_region.setdefault(merged_name, []).extend(positions)
     return {
         region: np.asarray(sorted(set(positions)), dtype=int)
