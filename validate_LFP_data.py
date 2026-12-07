@@ -40,6 +40,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from lfp_common import (
+    merge_region_name,
     DEFAULT_DATA_LIST,
     compute_stft,
     ephys_data,
@@ -130,10 +131,13 @@ def get_region_assignments(dat):
     assignments = []
     for lfp_position, electrode in enumerate(dat.parsed_lfp_channels):
         # A channel's region is the one whose CAR groups contain its electrode
+        # Aliased regions (REGION_ALIASES, e.g. oc -> pc) count as one region
         matches = []
         for region, car_groups in dat.region_electrode_dict.items():
             if any(electrode in car_group for car_group in car_groups):
-                matches.append(region)
+                merged = merge_region_name(region)
+                if merged not in matches:
+                    matches.append(merged)
         # Only exactly one match counts as an assigned region
         assignments.append({
             "lfp_position": int(lfp_position),

@@ -259,10 +259,11 @@ Things worth knowing
     mis-aligned data. Fix spike_array_durations in the .params file so it
     matches how the LFPs were extracted.
   * Regions come from the .info file. A channel whose electrode is in no
-    region, or in more than one, is not used. Regions named differently in
-    different sessions can be merged for the grand average with
-    REGION_ALIASES near the top of grand_average_LFP.py (by default "rf1" is
-    treated as "rf").
+    region, or in more than one, is not used. Regions that are the same area
+    under different names are merged with REGION_ALIASES in lfp_common.py
+    (by default "rf1" is treated as "rf" and "oc" as "pc"). The merge is
+    applied when channels are assigned to regions in Step 1, so every step
+    (plots, phase-coherence pairs, grand averages) uses the merged name.
   * Quality thresholds (what counts as a bad channel, when a taste is
     flagged for review) are constants at the top of validate_LFP_data.py.
     They are heuristics: check them against your own recordings.
